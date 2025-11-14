@@ -1,0 +1,12 @@
+
+
+# Global Settings
+global:
+  admin_email: aries@example.com
+  timezone: Asia/Manila
+  motd_message: "Ansible Managed by aries"
+
+# Enterprise Service Configuration
+[]
+# Monitoring Stack Configuration
+[]

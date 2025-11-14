@@ -1,0 +1,24 @@
+---
+- name: Update all systems before deployment
+  hosts: all
+  become: true
+  tags: always
+  tasks:
+    - name: Update apt cache (Ubuntu/Debian)
+      apt:
+        update_cache: yes
+        cache_valid_time: 3600
+      when: ansible_distribution in ["Ubuntu", "Debian"]
+    
+    - name: Update dnf cache (CentOS/RHEL)
+      dnf:
+        update_cache: yes
+      when: ansible_distribution == "CentOS"
+
+# MOTD Configuration - Apply to all server
+- name: Configure Message of the Day (MotD)
+  hosts: all
+  become: true
+  tags: motd
+  roles:
+    - motd

@@ -1,0 +1,63 @@
+---
+- name: Install NGINX web server
+  apt:
+    name: nginx
+    state: present
+    update_cache: yes
+  tags: nginx
+
+- name: Create custom index.html
+  copy:
+    dest: /var/www/html/index.html
+    content: |
+      <!DOCTYPE html>
+      <html lang="en">
+      <body>
+   <h1> Hello </h1>
+      </body>
+      </html>
+    owner: www-data
+    group: www-data
+    mode: '0644'
+  tags: nginx
+
+- name: Ensure NGINX is started and enabled
+  service:
+    name: nginx
+    state: started
+    enabled: yes
+  tags: nginx
+
+- name: Allow HTTP traffic through firewall (UFW)
+  ufw:
+    rule: allow
+    port: '80'
+    proto: tcp
+  when: ansible_distribution in ["Ubuntu", "Debian"]
+  tags: nginx
+
+- name: Allow HTTPS traffic through firewall (UFW)
+  ufw:
+    rule: allow
+    port: '443'
+    proto: tcp
+  when: ansible_distribution in ["Ubuntu", "Debian"]
+  tags: nginx
+
+- name: Verify NGINX is running
+  uri:
+    url: http://localhost
+    status_code: 200
+  register: nginx_check
+  retries: 3
+  delay: 5
+  tags: nginx
+
+- name: Display NGINX deployment status
+  debug:
+    msg:
+      - "NGINX Web Server deployed successfully!"
+      - "Access at: http://{{ ansible_default_ipv4.address }}"
+      - "Document root: /var/www/html"
+      - "Service status: {{ nginx_check.status }}"
+  tags: nginx
