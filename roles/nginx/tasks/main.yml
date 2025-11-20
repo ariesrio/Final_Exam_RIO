@@ -1,0 +1,119 @@
+---
+# Stop and disable Apache/httpd if running (to free port 80 for Nginx)
+- name: Stop Apache2 service on Debian
+  systemd:
+    name: apache2
+    state: stopped
+    enabled: no
+  when: ansible_os_family == 'Debian'
+  ignore_errors: yes
+  tags: nginx
+
+- name: Stop httpd service on RedHat
+  systemd:
+    name: httpd
+    state: stopped
+    enabled: no
+  when: ansible_os_family == 'RedHat'
+  ignore_errors: yes
+  tags: nginx
+
+# Install Nginx on Debian-based systems
+- name: Install Nginx on Debian-based systems
+  apt:
+    name: nginx
+    state: present
+    update_cache: yes
+  when: ansible_os_family == 'Debian'
+  tags: nginx
+
+# Install EPEL repository and Nginx on RedHat-based systems
+- name: Install EPEL repository on RedHat
+  yum:
+    name: epel-release
+    state: present
+  when: ansible_os_family == 'RedHat'
+  tags: nginx
+
+- name: Install Nginx on RedHat-based systems
+  dnf:
+    name: nginx
+    state: present
+  when: ansible_os_family == 'RedHat'
+  tags: nginx
+
+# Check if port 80 is still occupied
+- name: Check if port 80 is open
+  shell: "lsof -i :80 | grep LISTEN || true"
+  register: port80check
+  changed_when: false
+  tags: nginx
+
+- name: Show processes using port 80 (if any)
+  debug:
+    var: port80check.stdout_lines
+  when: port80check.stdout_lines is defined and port80check.stdout_lines | length > 0
+  tags: nginx
+
+# Test nginx config file for syntax errors
+- name: Test Nginx configuration syntax
+  command: nginx -t
+  register: nginx_configtest
+  changed_when: false
+  failed_when: nginx_configtest.rc != 0
+  tags: nginx
+
+- name: Show Nginx config test results
+  debug:
+    var: nginx_configtest.stderr_lines
+  tags: nginx
+
+# Enable and start nginx service
+- name: Enable and start Nginx service
+  systemd:
+    name: nginx
+    enabled: yes
+    state: started
+    daemon_reload: yes
+  tags: nginx
+
+# Firewall rules for Debian (UFW)
+- name: Allow Nginx through UFW (Debian)
+  ufw:
+    rule: allow
+    port: 80
+    proto: tcp
+  when: ansible_os_family == 'Debian'
+  ignore_errors: yes
+  tags: nginx
+
+# Firewall rules for CentOS (Firewalld)
+- name: Allow Nginx through Firewalld (RedHat)
+  firewalld:
+    service: http
+    permanent: yes
+    state: enabled
+    immediate: yes
+  when: ansible_os_family == 'RedHat'
+  ignore_errors: yes
+  tags: nginx
+
+# Verify Nginx is running
+- name: Verify Nginx service is running
+  command: systemctl status nginx
+  register: nginx_status
+  changed_when: false
+  failed_when: false
+  tags: nginx
+
+- name: Display Nginx service status
+  debug:
+    var: nginx_status.stdout_lines
+  tags: nginx
+
+# Display access information
+- name: Display Nginx access information
+  debug:
+    msg: "Nginx is now accessible at: http://{{ ansible_default_ipv4.address }}"
+  tags: nginx
+

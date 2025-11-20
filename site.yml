@@ -1,24 +1,55 @@
 ---
-- name: Update all systems before deployment
+- name: Final Exam - Deploy Enterprise Service and Monitoring Tool
   hosts: all
-  become: true
-  tags: always
-  tasks:
-    - name: Update apt cache (Ubuntu/Debian)
+  become: yes
+  vars_files:
+    - config.yaml
+  
+  pre_tasks:
+    - name: Display target hosts
+      debug:
+        msg: "Deploying to {{ inventory_hostname }} ({{ ansible_os_family }})"
+    
+    - name: Update package cache on Debian-based systems
       apt:
         update_cache: yes
         cache_valid_time: 3600
-      when: ansible_distribution in ["Ubuntu", "Debian"]
+      when: ansible_os_family == 'Debian'
+      tags: update
     
-    - name: Update dnf cache (CentOS/RHEL)
+    - name: Update package cache on RedHat-based systems
       dnf:
         update_cache: yes
-      when: ansible_distribution == "CentOS"
+      when: ansible_os_family == 'RedHat'
+      tags: update
 
-# MOTD Configuration - Apply to all server
-- name: Configure Message of the Day (MotD)
-  hosts: all
-  become: true
-  tags: motd
-  roles:
-    - motd
+  tasks:
+    - name: Include Nginx role for enterprise service
+      include_role:
+        name: nginx
+      when: inventory_hostname in groups['enterprise_servers']
+      tags: nginx
+    
+    - name: Include Grafana role for monitoring
+      include_role:
+        name: grafana
+      when: inventory_hostname in groups['monitoring_servers']
+      tags: grafana
+
+  post_tasks:
+    - name: Update MOTD file
+      copy:
+        content: |
+          ############################################
+          #                                          #
+          #               Hi, I'm Aries              #
+          #                                          #
+          ############################################
+        dest: /etc/motd
+        mode: '0644'
+      tags: motd
+    
+    - name: Display completion message
+      debug:
+        msg: "Deployment completed successfully on {{ inventory_hostname }}"
+
